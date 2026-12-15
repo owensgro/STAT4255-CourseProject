@@ -1,0 +1,82 @@
+---
+title: "Modeling MLB Breaking-Ball Whiff Rates with Fastball Differentials"
+subtitle: "STAT 4255 Final Project — San Francisco Giants Case Study (April–May 2025)"
+author: "Owen Sgro"
+format:
+  pdf:
+    documentclass: article
+    fontsize: 11pt
+    linestretch: 1.0
+    geometry:
+      - margin=1in
+    toc: false
+    number-sections: true
+    keep-tex: false
+execute:
+  echo: false
+  warning: false
+  message: false
+  kernel: python3
+---
+
+# Introduction and Data Pipeline
+
+Breaking-ball effectiveness depends on pitch movement and velocity as well as how a breaking pitch separates from a pitcher's fastball baseline in command and tunnel location. Using Statcast pitch-level data pulled via pybaseball across April-May 2025 (2025-04-01 to 2025)
+
+# Pitcher-Grouped Validation and Model Comparison
+
+```{python}
+import json
+from pathlib import Path
+import pandas as pd
+
+metrics_path = Path("data/processed/model_metrics.json")
+if metrics_path.exists():
+    m = json.loads(metrics_path.read_text())
+    cv_df = pd.DataFrame(m["cv_results"])[
+        ["model", "oof_log_loss", "oof_roc_auc", "oof_brier"]
+    ].rename(
+        columns={
+            "model": "Model",
+            "oof_log_loss": "OOF Log-Loss",
+            "oof_roc_auc": "OOF ROC-AUC",
+            "oof_brier": "OOF Brier",
+        }
+    )
+    print(cv_df.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+```
+
+`GradientBoostingClassifier` (`n_estimators=150`, `learning_rate=0.05`, `max_depth=3`, `subsample=0.8`) achieves the lowest 5-fold out-of-fold log-loss (`0.4746`) and highest ROC-AUC (`0.8057`), outperforming L1 logistic regression (`0.4893`), L2 logistic regression (`0.4894`), and random forest (`0.4808`). On unseen test pitchers, gradient boosting achieves `0.4932` log-loss, `0.7822` ROC-AUC, and `0.1601` Brier score.
+
+![Held-out calibration curve across quantile probability bins.](reports/figures/calibration_curve.png){width=58%}
+
+# Feature Importance and SF Giants Case Study
+
+Held-out permutation importance (`15` repeats, negative log-loss) shows that vertical plate location (`plate_z`), location separation from the fastball baseline (`plate_tunnel_diff`), horizontal plate location (`plate_x`), and strike count (`strikes`) provide the largest predictive gains over standalone velocity or movement differentials.
+
+![Held-out permutation importance on unseen pitchers.](reports/figures/permutation_importance.png){width=82%}
+
+{{< pagebreak >}}
+
+# Technical Appendix
+
+## Feature Engineering and Leakage Controls
+
+Pitcher-level fastball baselines (`fb_release_speed`, `fb_pfx_x_in`, `fb_pfx_z_in`, `fb_plate_x`, `fb_plate_z`, `fb_release_pos_x`, `fb_release_pos_z`) are calculated from fastball pitches (`FF`, `SI`, `FC`), converting movement from feet to inches (`pfx * 12`). Engineered features include total 2D break differential ($\Delta d_{\text{break}} = \sqrt{(\Delta \text{pfx\_x\_in})^2 + (\Delta \text{pfx\_z\_in})^2}$), plate tunnel separation ($\Delta d_{\text{plate}} = \sqrt{(\Delta \text{plate\_x})^2 + (\Delta \text{plate\_z})^2}$), two-strike indicator ($I_{\text{2K}} = \mathbb{I}(\text{strikes} = 2)$), same-handed platoon indicator ($I_{\text{same}} = \mathbb{I}(\text{stand} = \text{p\_throws})$), and whiff over expected residual ($\text{W-OE} = \bar{y}_{\text{actual}} - \hat{p}_{\text{pred}}$).
+
+## San Francisco Giants Pitcher Summary
+
+```{python}
+sf_path = Path("data/processed/sf_giants_pitcher_summary.csv")
+if sf_path.exists():
+    sf_df = pd.read_csv(sf_path)
+    cols = [
+        "player_name",
+        "split",
+        "swings",
+        "actual_whiff_rate",
+        "pred_whiff_rate",
+        "whiff_over_expected",
+    ]
+    print(sf_df[cols].to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+```

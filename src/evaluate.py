@@ -126,7 +126,7 @@ def run_diagnostics(
     )
     sf_summary.to_csv(out_dir / "sf_giants_pitcher_summary.csv", index=False)
 
-    print("\n=== San Francisco Giants Pitcher Breakdown (April-May 2025) ===")
+    print("\n=== San Francisco Giants Pitcher Breakdown (Full 2025 Regular Season) ===")
     print(sf_summary.to_string(index=False))
 
 

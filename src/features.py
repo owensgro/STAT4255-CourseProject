@@ -9,7 +9,7 @@ from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-DEFAULT_SWINGS_CSV = Path("data/processed/breaking_swings_2025-04-01_2025-05-31.csv")
+DEFAULT_SWINGS_CSV = Path("data/processed/breaking_swings_2025-03-27_2025-09-28.csv")
 
 NUMERIC_FEATURES = [
     "release_speed",

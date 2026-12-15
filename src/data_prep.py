@@ -85,7 +85,7 @@ def add_pitcher_fastball_baselines(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _finalize_breaking_swings(
-    df: pd.DataFrame, min_fb_pitches: int = 25
+    df: pd.DataFrame, min_fb_pitches: int = 100
 ) -> pd.DataFrame:
     """Filter to breaking-ball swings, define whiff target, and compute FB deltas."""
     df = add_pitcher_fastball_baselines(df)
@@ -118,29 +118,11 @@ def _finalize_breaking_swings(
     return bb
 
 
-def build_breaking_ball_swing_dataset(
-    start_dt: str = "2025-04-01",
-    end_dt: str = "2025-04-14",
-    min_fb_pitches: int = 25,
-    data_dir: Path = Path("data"),
-) -> pd.DataFrame:
-    """Build swing-level breaking-ball CSV for a single date window."""
-    raw_path = data_dir / "raw" / f"statcast_{start_dt}_{end_dt}.csv"
-    processed_path = data_dir / "processed" / f"breaking_swings_{start_dt}_{end_dt}.csv"
-
-    df = fetch_statcast_swings(start_dt=start_dt, end_dt=end_dt, raw_cache_path=raw_path)
-    bb = _finalize_breaking_swings(df, min_fb_pitches=min_fb_pitches)
-
-    processed_path.parent.mkdir(parents=True, exist_ok=True)
-    bb.to_csv(processed_path, index=False)
-    return bb
-
-
 def build_multi_window_swings(
-    start_dt: str = "2025-04-01",
-    end_dt: str = "2025-05-31",
+    start_dt: str = "2025-03-27",
+    end_dt: str = "2025-09-28",
     chunk_days: int = 30,
-    min_fb_pitches: int = 50,
+    min_fb_pitches: int = 100,
     data_dir: Path = Path("data"),
 ) -> pd.DataFrame:
     """Fetch Statcast data in chunks, compute fastball baselines, and save CSV."""
@@ -166,12 +148,13 @@ def build_multi_window_swings(
 
 if __name__ == "__main__":
     swing_df = build_multi_window_swings(
-        start_dt="2025-04-01",
-        end_dt="2025-05-31",
+        start_dt="2025-03-27",
+        end_dt="2025-09-28",
         chunk_days=30,
-        min_fb_pitches=50,
+        min_fb_pitches=100,
     )
     print(f"Total breaking-ball swings: {len(swing_df):,}")
+    print(f"Unique pitchers: {swing_df['pitcher'].nunique()}")
     print(f"Overall whiff rate per swing: {swing_df['whiff'].mean():.4f}")
     if "is_sf_giants" in swing_df.columns:
         sf_df = swing_df[swing_df["is_sf_giants"] == 1]
