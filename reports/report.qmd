@@ -56,19 +56,21 @@ sf_rows = swings[swings["is_sf_giants"] == 1]
 
 This project models pitch-level whiff probability on MLB breaking balls and evaluates how fastball differentials shape swing-and-miss outcomes. Predicting breaking-ball whiffs helps pitching analysts and coaches separate pitch command and fastball deception from raw stuff when evaluating pitch design and execution.
 
-Using Statcast pitch data retrived via pybaseball across the 2025 MLB regular season, we analyze 99,586 breaking-ball swings across 639 pitchers with at least 100 fastball pitches. We compare regularized logistic regression, random forest, and gradient boosting models using a pitcher-grouped train/test split and 5-fold pitcher-grouped cross-validation.
+Using Statcast pitch data retrieved via pybaseball across the 2025 MLB regular season, we analyze 99,586 breaking-ball swings across 639 pitchers with at least 100 fastball pitches. We compare regularized logistic regression, random forest, and gradient boosting models using a pitcher-grouped train/test split and 5-fold pitcher-grouped cross-validation.
 
-On held-out pitchers (20,220 swings across 128 pitchers), the tuned gradient boosting model achieves a log-loss of 0.4760 and a ROC-AUC of 0.8061 (Brier score 0.1537), outperforming all baseline and benchmark models.
+On held-out pitchers (20,220 swings across 128 pitchers), the tuned gradient boosting model achieves a log-loss of 0.4760 and a ROC-AUC of 0.8061 (Brier score 0.1537). It also had the lowest cross-validation log-loss of the models compared.
 
-Vertical and horizontal plate location, fastball plate separation, and count context drive whiff probability more strongly than velocity or break differentials alone. However, because fastball baselines are averaged across the entire regular season rather than rolling windows, the model does not capture mid-season mechanical or velocity shifts.
+Vertical and horizontal plate location, fastball plate separation, and count context predict whiff probability better than velocity or break differentials alone. However, because fastball baselines are averaged across the entire regular season rather than rolling windows, the model does not capture mid-season mechanical or velocity shifts.
 
 {{< pagebreak >}}
 
 # Data and Questions
 
-Our central question is how strongly breaking-ball whiff probability depends on a pitch's location, count state, and separation from a pitcher's fastball baseline, and how San Francisco Giants pitchers perform relative to those expectations. Modeling whiffs on swings rather than all pitches isolates pitch-design and location effectiveness once a hitter commits to swinging.
+Our central question is how strongly breaking-ball whiff probability can be predicted from a pitch's location, count state, and separation from a pitcher's fastball baseline, and how San Francisco Giants pitchers perform relative to those expectations. Modeling whiffs on swings rather than all pitches isolates pitch-design and location effectiveness once a hitter commits to swinging.
 
-Data comes from MLB Statcast via pybaseball fro the 2025 regular season (March 27 through September 28, 2025), filtered to swings on breaking pitches (SL, CU, KC, ST, SV) by pitchers throwing at least 100 fastballs (FF, SI, FC) in the sample. The binary response equals 1 on swinging strikes, foul tips, and blocked swinging strikes, and 0 on other swings.
+Data comes from MLB Statcast via pybaseball for the 2025 regular season (March 27 through September 28, 2025), filtered to swings on breaking pitches (SL, CU, KC, ST, SV) by pitchers throwing at least 100 fastballs (FF, SI, FC) in the sample. The binary response equals 1 on swinging strikes, foul tips, and blocked swinging strikes, and 0 on other swings (including bunt attempts). @tbl-data summarizes the data.
+
+We use 19 numeric and 3 categorical predictors: velocity and spin (release speed, spin rate); movement (horizontal and vertical break); plate location (horizontal and vertical); differences from the fastball baseline (speed, both break directions, both plate coordinates, both release-position coordinates, total break difference, and plate separation); and count and handedness (balls, strikes, a two-strike indicator, a same-handed indicator, pitch type, batter stance, and pitcher hand).
 
 ```{python}
 #| label: tbl-data
@@ -84,9 +86,9 @@ table(["Quantity", "Value"], [
 
 # Approaches Considered
 
-We evaluate a prior-rate baseline, L2 and L1 penalized logistic regression for linear additive log-odds benchmarks, random forest for non-linear threshold interactions, and gradient boosting for sequential residual refinement. We select log-loss as the primary tuning and selection mteric because whiff probability estimates need-well calibrated probabilities across the full range rather than just rank ordering or hard class labels.
+We evaluate a prior-rate baseline, L2 and L1 penalized logistic regression for linear additive log-odds benchmarks, random forest for non-linear threshold interactions, and gradient boosting for sequential residual refinement. We select log-loss as the primary tuning and selection metric because whiff probability estimates need well-calibrated probabilities across the full range rather than just rank ordering or hard class labels.
 
-We hold out 20% of pitchers (128 test pitchers; 20,220 swings) from the 80% training set (511 pitchers; 79,366 swings) so no pitcher appears in both sets, and we tune hyperparameters via 5-fold pitcher-grouped cross-validation with preprocessing fit inside each fold.
+We hold out 20% of pitchers (128 test pitchers; 20,220 swings) from the 80% training set (511 pitchers; 79,366 swings) so no pitcher appears in both sets, and we tune hyperparameters via 5-fold pitcher-grouped cross-validation with preprocessing fit inside each fold. @tbl-cv compares the tuned models.
 
 ```{python}
 #| label: tbl-cv
@@ -103,7 +105,7 @@ We select gradient boosting (learning_rate = 0.05, max_depth = 4, n_estimators =
 
 # Results
 
-On the held-out test set of 20,220 swings across 128 unseen pitchers, gradient boosting reaches a log-loss of 0.4760, ROC-AUC of 0.8061, and Brier score of 0.1537. The calibration curve in Figure 1 tracks closely along the 45-degree diagonal across quantile bins, showing well-calibrated predicted probabilities on unseen pitchers.
+On the held-out test set of 20,220 swings across 128 unseen pitchers, gradient boosting reaches a log-loss of 0.4760, ROC-AUC of 0.8061, and Brier score of 0.1537 (@tbl-test). The calibration curve in @fig-cal tracks closely along the 45-degree diagonal across quantile bins, showing well-calibrated predicted probabilities on unseen pitchers.
 
 ```{python}
 #| label: tbl-test
@@ -117,11 +119,11 @@ table(["Model", "Swings", "Pitchers", "Log-loss", "ROC-AUC", "Brier"], [[
 
 ![Calibration on held-out pitchers.](figures/calibration_curve.png){#fig-cal width=48%}
 
-Permutation importance on held-out pitchers shows that vertical plate location (plate_z), fastball plate separation (plate_tunnel_diff), horizontal plate location (plate_x), and strike count (strikes) contribute the largest log-loss increases when permuted. Because related features share information, such as plate_z, plate_tunnel_diff, and delta_plate_z, or strikes and two_strikes, or fastball and breaking ball differentials, permuting one variable can understate its full joing contribution when correlated features carry redundant signal.
+Permutation importance on held-out pitchers (@fig-imp) shows that vertical plate location (plate_z), fastball plate separation (plate_tunnel_diff), horizontal plate location (plate_x), and strike count (strikes) contribute the largest log-loss increases when permuted. Because related features share information, such as plate_z, plate_tunnel_diff, and delta_plate_z, or strikes and two_strikes, or fastball and breaking ball differentials, permuting one variable can understate its full joint contribution when correlated features carry redundant signal.
 
 ![Permutation importance on held-out pitchers.](figures/permutation_importance.png){#fig-imp width=72%}
 
-Across the 2025 season, the Giants' overall breaking-ball whiff rate (31.56% across 3,862 swings) sits just below the league average (32.41%). Among the highest-volume Giants pitchers in Table 4, Camilo Doval (+1.2 pts across 200 swings) and Justin Verlander (+1.4 pts across 588 swings) slightly beat model expectations, whereas Logan Webb (-4.1 pts across 348 swings), Hayden Birdsong (-3.2 pts across 207 swings), and Robbie Ray (-2.9 pts across 510 swings) finish modestly below expected whiff rates given their pitch locations, counts, and fastball differentials.
+Across the 2025 season, the Giants' overall breaking-ball whiff rate (31.56% across 3,862 swings) sits just below the league average (32.41%). Among the highest-volume Giants pitchers in @tbl-sf, Camilo Doval (+1.2 pts across 200 swings) and Justin Verlander (+1.4 pts across 588 swings) slightly beat model expectations, whereas Logan Webb (-4.1 pts across 348 swings), Hayden Birdsong (-3.2 pts across 207 swings), and Robbie Ray (-2.9 pts across 510 swings) finish modestly below expected whiff rates given their pitch locations, counts, and fastball differentials.
 
 ```{python}
 #| label: tbl-sf
@@ -135,9 +137,15 @@ table(["Pitcher", "Swings", "Actual", "Predicted", "Difference"], [
 
 # Conclusions
 
-Breaking-ball whiff probability is driven primarily by where the pitch finishes in the strike zone or chase zone (plate_z and plate_x), how much it separates from the fastball baseline at the plate (plate_tunnel_diff), and the count (strikes), with gradient boosting capturing non-linear location and count interactions better than linear or bagged models.
+Breaking-ball whiff probability is best predicted by where the pitch finishes in the strike zone or chase zone (plate_z and plate_x), how much it separates from the fastball baseline at the plate (plate_tunnel_diff), and the count (strikes), with gradient boosting performing better than linear or bagged models, likely because it captures non-linear location and count interactions.
 
 Key limitations include using full-season rather than rolling fastball baselines, relying on post-release plate location and tunnel metrics that are not fixed prior to release, and smaller swing counts for lower-volume or part-season pitchers where observed whiff rates carry wider sampling noise.
+
+# References {.unnumbered}
+
+- MLB Advanced Media. Statcast pitch-level data, accessed through Baseball Savant.
+- LeDoux, J. and contributors. *pybaseball* (Python package). <https://github.com/jldbc/pybaseball>
+- Pedregosa, F. et al. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, 12, 2825–2830.
 
 {{< pagebreak >}}
 
