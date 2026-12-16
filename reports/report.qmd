@@ -1,22 +1,23 @@
 ---
-title: "Modeling MLB Breaking-Ball Whiff Rates with Fastball Differentials"
-subtitle: "STAT 4255 Final Project — San Francisco Giants Case Study (April–May 2025)"
+title: "MLB Breaking-Ball Whiff Probability & Pitch Design"
+subtitle: "STAT 4255 Course Project (with a San Francisco Giants Case Study)"
 author: "Owen Sgro"
+date: today
+jupyter: python3
 format:
   pdf:
-    documentclass: article
     fontsize: 11pt
     linestretch: 1.0
     geometry:
       - margin=1in
     toc: false
     number-sections: true
-    keep-tex: false
+    fig-cap-location: bottom
+    tbl-cap-location: top
 execute:
   echo: false
   warning: false
   message: false
-  kernel: python3
 ---
 
 # Introduction and Data Pipeline
@@ -30,7 +31,7 @@ import json
 from pathlib import Path
 import pandas as pd
 
-metrics_path = Path("data/processed/model_metrics.json")
+metrics_path = Path("../data/processed/model_metrics.json")
 if metrics_path.exists():
     m = json.loads(metrics_path.read_text())
     cv_df = pd.DataFrame(m["cv_results"])[
@@ -48,13 +49,13 @@ if metrics_path.exists():
 
 `GradientBoostingClassifier` (`n_estimators=150`, `learning_rate=0.05`, `max_depth=3`, `subsample=0.8`) achieves the lowest 5-fold out-of-fold log-loss (`0.4828`) and highest ROC-AUC (`0.7985`), outperforming random forest (`0.4877` log-loss, `0.7947` ROC-AUC), L2 logistic regression (`0.4965` log-loss, `0.7886` ROC-AUC), and L1 logistic regression (`0.4965` log-loss, `0.7886` ROC-AUC). On unseen test pitchers, gradient boosting achieves `0.4823` log-loss, `0.8003` ROC-AUC, and `0.1559` Brier score.
 
-![Held-out calibration curve across quantile probability bins.](reports/figures/calibration_curve.png){width=58%}
+![Held-out calibration curve across quantile probability bins.](figures/calibration_curve.png){width=58%}
 
 # Feature Importance and SF Giants Case Study
 
 Held-out permutation importance (`15` repeats, negative log-loss) shows that vertical plate location (`plate_z`, `+0.0885` log-loss impact), location separation from the fastball baseline (`plate_tunnel_diff`, `+0.0764`), horizontal plate location (`plate_x`, `+0.0169`), and strike count (`strikes`, `+0.0122`) provide substantially larger predictive gains than standalone velocity or movement differentials (`delta_pfx_x_in` at `+0.0041`, `two_strikes` at `+0.0029`).
 
-![Held-out permutation importance on unseen pitchers.](reports/figures/permutation_importance.png){width=82%}
+![Held-out permutation importance on unseen pitchers.](figures/permutation_importance.png){width=82%}
 
 Across the full 2025 regular season, San Francisco Giants pitchers recorded a `31.56%` breaking-ball whiff rate across `3,862` swings compared to `32.41%` league-wide. On the `977` held-out Giants test swings (`Robbie Ray`, `Tristan Beck`, `Joey Lucchesi`, `José Buttó`, `Erik Miller`), actual whiff rate (`30.30%`) falls `2.52` percentage points below predicted whiff rate (`32.82%`). Reliever `Erik Miller` (`+12.28` percentage points over expected across `48` swings) outperformed expectations, while starters and multi-inning arms in the held-out group (`Robbie Ray` at `-4.50` percentage points across `510` swings; `Tristan Beck` at `-1.24` percentage points across `285` swings) generated slightly fewer whiffs than predicted given their pitch locations, counts, and fastball differentials. A key modeling limitation is that fastball baselines are aggregated across the full regular season rather than rolling windows, which does not capture mid-season mechanical or velocity shifts.
 
@@ -69,7 +70,7 @@ Pitcher-level fastball baselines (`fb_release_speed`, `fb_pfx_x_in`, `fb_pfx_z_i
 ## San Francisco Giants Pitcher Summary
 
 ```{python}
-sf_path = Path("data/processed/sf_giants_pitcher_summary.csv")
+sf_path = Path("../data/processed/sf_giants_pitcher_summary.csv")
 if sf_path.exists():
     sf_df = pd.read_csv(sf_path)
     cols = [
