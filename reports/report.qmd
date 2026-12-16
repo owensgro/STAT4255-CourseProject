@@ -46,15 +46,17 @@ if metrics_path.exists():
     print(cv_df.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
 ```
 
-`GradientBoostingClassifier` (`n_estimators=150`, `learning_rate=0.05`, `max_depth=3`, `subsample=0.8`) achieves the lowest 5-fold out-of-fold log-loss (`0.4746`) and highest ROC-AUC (`0.8057`), outperforming L1 logistic regression (`0.4893`), L2 logistic regression (`0.4894`), and random forest (`0.4808`). On unseen test pitchers, gradient boosting achieves `0.4932` log-loss, `0.7822` ROC-AUC, and `0.1601` Brier score.
+`GradientBoostingClassifier` (`n_estimators=150`, `learning_rate=0.05`, `max_depth=3`, `subsample=0.8`) achieves the lowest 5-fold out-of-fold log-loss (`0.4828`) and highest ROC-AUC (`0.7985`), outperforming random forest (`0.4877` log-loss, `0.7947` ROC-AUC), L2 logistic regression (`0.4965` log-loss, `0.7886` ROC-AUC), and L1 logistic regression (`0.4965` log-loss, `0.7886` ROC-AUC). On unseen test pitchers, gradient boosting achieves `0.4823` log-loss, `0.8003` ROC-AUC, and `0.1559` Brier score.
 
 ![Held-out calibration curve across quantile probability bins.](reports/figures/calibration_curve.png){width=58%}
 
 # Feature Importance and SF Giants Case Study
 
-Held-out permutation importance (`15` repeats, negative log-loss) shows that vertical plate location (`plate_z`), location separation from the fastball baseline (`plate_tunnel_diff`), horizontal plate location (`plate_x`), and strike count (`strikes`) provide the largest predictive gains over standalone velocity or movement differentials.
+Held-out permutation importance (`15` repeats, negative log-loss) shows that vertical plate location (`plate_z`, `+0.0885` log-loss impact), location separation from the fastball baseline (`plate_tunnel_diff`, `+0.0764`), horizontal plate location (`plate_x`, `+0.0169`), and strike count (`strikes`, `+0.0122`) provide substantially larger predictive gains than standalone velocity or movement differentials (`delta_pfx_x_in` at `+0.0041`, `two_strikes` at `+0.0029`).
 
 ![Held-out permutation importance on unseen pitchers.](reports/figures/permutation_importance.png){width=82%}
+
+Across the full 2025 regular season, San Francisco Giants pitchers recorded a `31.56%` breaking-ball whiff rate across `3,862` swings compared to `32.41%` league-wide. On the `977` held-out Giants test swings (`Robbie Ray`, `Tristan Beck`, `Joey Lucchesi`, `José Buttó`, `Erik Miller`), actual whiff rate (`30.30%`) falls `2.52` percentage points below predicted whiff rate (`32.82%`). Reliever `Erik Miller` (`+12.28` percentage points over expected across `48` swings) outperformed expectations, while starters and multi-inning arms in the held-out group (`Robbie Ray` at `-4.50` percentage points across `510` swings; `Tristan Beck` at `-1.24` percentage points across `285` swings) generated slightly fewer whiffs than predicted given their pitch locations, counts, and fastball differentials. A key modeling limitation is that fastball baselines are aggregated across the full regular season rather than rolling windows, which does not capture mid-season mechanical or velocity shifts.
 
 {{< pagebreak >}}
 
@@ -62,7 +64,7 @@ Held-out permutation importance (`15` repeats, negative log-loss) shows that ver
 
 ## Feature Engineering and Leakage Controls
 
-Pitcher-level fastball baselines (`fb_release_speed`, `fb_pfx_x_in`, `fb_pfx_z_in`, `fb_plate_x`, `fb_plate_z`, `fb_release_pos_x`, `fb_release_pos_z`) are calculated from fastball pitches (`FF`, `SI`, `FC`), converting movement from feet to inches (`pfx * 12`). Engineered features include total 2D break differential ($\Delta d_{\text{break}} = \sqrt{(\Delta \text{pfx\_x\_in})^2 + (\Delta \text{pfx\_z\_in})^2}$), plate tunnel separation ($\Delta d_{\text{plate}} = \sqrt{(\Delta \text{plate\_x})^2 + (\Delta \text{plate\_z})^2}$), two-strike indicator ($I_{\text{2K}} = \mathbb{I}(\text{strikes} = 2)$), same-handed platoon indicator ($I_{\text{same}} = \mathbb{I}(\text{stand} = \text{p\_throws})$), and whiff over expected residual ($\text{W-OE} = \bar{y}_{\text{actual}} - \hat{p}_{\text{pred}}$).
+Pitcher-level fastball baselines (`fb_release_speed`, `fb_pfx_x_in`, `fb_pfx_z_in`, `fb_plate_x`, `fb_plate_z`, `fb_release_pos_x`, `fb_release_pos_z`) are calculated from fastball pitches (`FF`, `SI`, `FC`) across the regular season (`2025-03-27` to `2025-09-28`), converting movement from feet to inches (`pfx * 12`). Engineered features include total 2D break differential ($\Delta d_{\text{break}} = \sqrt{(\Delta \text{pfx\_x\_in})^2 + (\Delta \text{pfx\_z\_in})^2}$), plate tunnel separation ($\Delta d_{\text{plate}} = \sqrt{(\Delta \text{plate\_x})^2 + (\Delta \text{plate\_z})^2}$), two-strike indicator ($I_{\text{2K}} = \mathbb{I}(\text{strikes} = 2)$), same-handed platoon indicator ($I_{\text{same}} = \mathbb{I}(\text{stand} = \text{p\_throws})$), and whiff over expected residual ($\text{W-OE} = \bar{y}_{\text{actual}} - \hat{p}_{\text{pred}}$). Note that `Test` split residuals reflect strictly out-of-sample predictions on unseen pitchers, whereas `Train` split residuals reflect in-sample model fit.
 
 ## San Francisco Giants Pitcher Summary
 
