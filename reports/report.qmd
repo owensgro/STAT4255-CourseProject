@@ -2,7 +2,7 @@
 title: "MLB Breaking-Ball Whiff Probability & Pitch Design"
 subtitle: "STAT 4255 Course Project (with a San Francisco Giants Case Study)"
 author: "Owen Sgro"
-date: today
+date: "December 16, 2026"
 jupyter: python3
 format:
   pdf:
@@ -10,76 +10,148 @@ format:
     linestretch: 1.0
     geometry:
       - margin=1in
-    toc: false
     number-sections: true
-    fig-cap-location: bottom
+    fig-pos: "H"
     tbl-cap-location: top
+    include-in-header:
+      text: |
+        \usepackage{etoolbox}
+        \AtBeginEnvironment{Highlighting}{\scriptsize}
 execute:
   echo: false
   warning: false
   message: false
 ---
 
-# Introduction and Data Pipeline
-
-Breaking-ball effectiveness depends on pitch movement and velocity as well as how a breaking pitch separates from a pitcher's fastball baseline in command and tunnel location. Using Statcast pitch-level data pulled via pybaseball across April-May 2025 (2025-04-01 to 2025)
-
-# Pitcher-Grouped Validation and Model Comparison
-
 ```{python}
 import json
 from pathlib import Path
 import pandas as pd
+from IPython.display import Markdown, display
 
-metrics_path = Path("../data/processed/model_metrics.json")
-if metrics_path.exists():
-    m = json.loads(metrics_path.read_text())
-    cv_df = pd.DataFrame(m["cv_results"])[
-        ["model", "oof_log_loss", "oof_roc_auc", "oof_brier"]
-    ].rename(
-        columns={
-            "model": "Model",
-            "oof_log_loss": "OOF Log-Loss",
-            "oof_roc_auc": "OOF ROC-AUC",
-            "oof_brier": "OOF Brier",
-        }
-    )
-    print(cv_df.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+ROOT = Path("..")
+PROC = ROOT / "data" / "processed"
+
+# Missing files raise an error instead of silently printing nothing
+m = json.loads((PROC / "model_metrics.json").read_text())
+sf = pd.read_csv(PROC / "sf_giants_pitcher_summary.csv")
+swings = pd.read_csv(PROC / "breaking_swings_2025-03-27_2025-09-28.csv", low_memory=False)
+
+LABELS = {
+    "baseline_rate": "Baseline (overall rate)",
+    "logistic_l2": "Logistic, L2",
+    "logistic_l1": "Logistic, L1",
+    "random_forest": "Random forest",
+    "gradient_boosting": "Gradient boosting",
+}
+
+def table(header, rows):
+    lines = [header, ["---"] * len(header), *rows]
+    display(Markdown("\n".join("| " + " | ".join(map(str, r)) + " |" for r in lines)))
+
+sf_rows = swings[swings["is_sf_giants"] == 1]
 ```
 
-`GradientBoostingClassifier` (`n_estimators=150`, `learning_rate=0.05`, `max_depth=3`, `subsample=0.8`) achieves the lowest 5-fold out-of-fold log-loss (`0.4828`) and highest ROC-AUC (`0.7985`), outperforming random forest (`0.4877` log-loss, `0.7947` ROC-AUC), L2 logistic regression (`0.4965` log-loss, `0.7886` ROC-AUC), and L1 logistic regression (`0.4965` log-loss, `0.7886` ROC-AUC). On unseen test pitchers, gradient boosting achieves `0.4823` log-loss, `0.8003` ROC-AUC, and `0.1559` Brier score.
+# Executive Summary
 
-![Held-out calibration curve across quantile probability bins.](figures/calibration_curve.png){width=58%}
+**[WRITE: the question and why it matters, 2–3 sentences.]**
 
-# Feature Importance and SF Giants Case Study
+**[WRITE: the data and approach, 2–3 sentences.]**
 
-Held-out permutation importance (`15` repeats, negative log-loss) shows that vertical plate location (`plate_z`, `+0.0885` log-loss impact), location separation from the fastball baseline (`plate_tunnel_diff`, `+0.0764`), horizontal plate location (`plate_x`, `+0.0169`), and strike count (`strikes`, `+0.0122`) provide substantially larger predictive gains than standalone velocity or movement differentials (`delta_pfx_x_in` at `+0.0041`, `two_strikes` at `+0.0029`).
+**[WRITE: your main result, with the test log-loss and ROC-AUC from @tbl-test.]**
 
-![Held-out permutation importance on unseen pitchers.](figures/permutation_importance.png){width=82%}
-
-Across the full 2025 regular season, San Francisco Giants pitchers recorded a `31.56%` breaking-ball whiff rate across `3,862` swings compared to `32.41%` league-wide. On the `977` held-out Giants test swings (`Robbie Ray`, `Tristan Beck`, `Joey Lucchesi`, `José Buttó`, `Erik Miller`), actual whiff rate (`30.30%`) falls `2.52` percentage points below predicted whiff rate (`32.82%`). Reliever `Erik Miller` (`+12.28` percentage points over expected across `48` swings) outperformed expectations, while starters and multi-inning arms in the held-out group (`Robbie Ray` at `-4.50` percentage points across `510` swings; `Tristan Beck` at `-1.24` percentage points across `285` swings) generated slightly fewer whiffs than predicted given their pitch locations, counts, and fastball differentials. A key modeling limitation is that fastball baselines are aggregated across the full regular season rather than rolling windows, which does not capture mid-season mechanical or velocity shifts.
+**[WRITE: your conclusion and its biggest limitation.]**
 
 {{< pagebreak >}}
 
-# Technical Appendix
+# Data and Questions
 
-## Feature Engineering and Leakage Controls
+**[WRITE: your question(s). What makes a whiff worth predicting?]**
 
-Pitcher-level fastball baselines (`fb_release_speed`, `fb_pfx_x_in`, `fb_pfx_z_in`, `fb_plate_x`, `fb_plate_z`, `fb_release_pos_x`, `fb_release_pos_z`) are calculated from fastball pitches (`FF`, `SI`, `FC`) across the regular season (`2025-03-27` to `2025-09-28`), converting movement from feet to inches (`pfx * 12`). Engineered features include total 2D break differential ($\Delta d_{\text{break}} = \sqrt{(\Delta \text{pfx\_x\_in})^2 + (\Delta \text{pfx\_z\_in})^2}$), plate tunnel separation ($\Delta d_{\text{plate}} = \sqrt{(\Delta \text{plate\_x})^2 + (\Delta \text{plate\_z})^2}$), two-strike indicator ($I_{\text{2K}} = \mathbb{I}(\text{strikes} = 2)$), same-handed platoon indicator ($I_{\text{same}} = \mathbb{I}(\text{stand} = \text{p\_throws})$), and whiff over expected residual ($\text{W-OE} = \bar{y}_{\text{actual}} - \hat{p}_{\text{pred}}$). Note that `Test` split residuals reflect strictly out-of-sample predictions on unseen pitchers, whereas `Train` split residuals reflect in-sample model fit.
-
-## San Francisco Giants Pitcher Summary
+**[WRITE: the source (Statcast via pybaseball), dates, filters and response variable.]** @tbl-data summarizes the data.
 
 ```{python}
-sf_path = Path("../data/processed/sf_giants_pitcher_summary.csv")
-if sf_path.exists():
-    sf_df = pd.read_csv(sf_path)
-    cols = [
-        "player_name",
-        "split",
-        "swings",
-        "actual_whiff_rate",
-        "pred_whiff_rate",
-        "whiff_over_expected",
-    ]
-    print(sf_df[cols].to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+#| label: tbl-data
+#| tbl-cap: "Breaking-ball swing data, 2025 regular season."
+table(["Quantity", "Value"], [
+    ["Breaking-ball swings", f"{len(swings):,}"],
+    ["Pitchers", f"{swings['pitcher'].nunique():,}"],
+    ["League whiff rate", f"{swings['whiff'].mean():.2%}"],
+    ["Giants swings", f"{len(sf_rows):,}"],
+    ["Giants whiff rate", f"{sf_rows['whiff'].mean():.2%}"],
+])
+```
+
+# Approaches Considered
+
+**[WRITE: each method, why you tried it, and why you chose log-loss as the metric.]**
+
+**[WRITE: how you split by pitcher and tuned with 5-fold grouped cross-validation.]** @tbl-cv compares the tuned models.
+
+```{python}
+#| label: tbl-cv
+#| tbl-cap: "Pitcher-grouped cross-validation on training pitchers."
+table(["Model", "Log-loss", "ROC-AUC", "Brier"], [
+    [LABELS[r["model"]], f"{r['log_loss']:.4f}", f"{r['roc_auc']:.4f}", f"{r['brier']:.4f}"]
+    for r in m["cv_results"]
+])
+```
+
+# Final Approach
+
+**[WRITE: which model you chose and why. Is its edge over logistic regression worth the added complexity?]**
+
+# Results
+
+**[WRITE: what @tbl-test and @fig-cal show.]**
+
+```{python}
+#| label: tbl-test
+#| tbl-cap: "Final model on held-out pitchers."
+t = m["test"]
+table(["Model", "Swings", "Pitchers", "Log-loss", "ROC-AUC", "Brier"], [[
+    LABELS[t["best_model"]], f"{t['n_swings']:,}", t["n_pitchers"],
+    f"{t['log_loss']:.4f}", f"{t['roc_auc']:.4f}", f"{t['brier']:.4f}",
+]])
+```
+
+![Calibration on held-out pitchers.](figures/calibration_curve.png){#fig-cal width=48%}
+
+**[WRITE: what @fig-imp shows. Note that correlated features can share or hide importance.]**
+
+![Permutation importance on held-out pitchers.](figures/permutation_importance.png){#fig-imp width=72%}
+
+**[WRITE: what stands out about the Giants in @tbl-sf, keeping sample sizes in mind.]**
+
+```{python}
+#| label: tbl-sf
+#| tbl-cap: "Giants pitchers with the most breaking-ball swings."
+table(["Pitcher", "Swings", "Actual", "Predicted", "Difference"], [
+    [r.player_name, r.swings, f"{r.actual_whiff_rate:.1%}", f"{r.pred_whiff_rate:.1%}",
+     f"{100 * r.whiff_over_expected:+.1f} pts"]
+    for r in sf.nlargest(8, "swings").itertuples()
+])
+```
+
+# Conclusions
+
+**[WRITE: answer your question directly.]**
+
+**[WRITE: limitations. Consider full-season fastball baselines, plate location being known only after release, and small pitcher samples.]**
+
+{{< pagebreak >}}
+
+# Technical Appendix {.unnumbered}
+
+## AI-Use Statement {.unnumbered}
+
+**[EDIT so this is accurate and complete:]** I used Google Gemini for [purpose] and Anthropic's Claude for debugging Quarto, revising the tuning and evaluation code, and setting up the report template. [Describe any other use.]
+
+## Code {.unnumbered}
+
+```{python}
+#| output: asis
+for name in ["data_prep.py", "features.py", "train.py", "evaluate.py"]:
+    code = (ROOT / "src" / name).read_text(encoding="utf-8")
+    print(f"\n**`src/{name}`**\n\n```python\n{code}\n```\n")
 ```

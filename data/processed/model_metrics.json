@@ -2,44 +2,57 @@
   "cv_results": [
     {
       "model": "gradient_boosting",
-      "oof_log_loss": 0.4827590875107313,
-      "mean_fold_log_loss": 0.48275831211178755,
-      "oof_roc_auc": 0.7984992741884209,
-      "mean_fold_roc_auc": 0.7988605568062725,
-      "oof_brier": 0.15624545012417426
+      "best_params": {
+        "learning_rate": 0.05,
+        "max_depth": 4,
+        "n_estimators": 300
+      },
+      "log_loss": 0.477331006792948,
+      "roc_auc": 0.8038448362835809,
+      "brier": 0.15439682622923362
     },
     {
       "model": "random_forest",
-      "oof_log_loss": 0.4877171779764565,
-      "mean_fold_log_loss": 0.4877164177206894,
-      "oof_roc_auc": 0.7946977060907712,
-      "mean_fold_roc_auc": 0.7951424082114121,
-      "oof_brier": 0.1579296387170516
+      "best_params": {
+        "max_depth": 12,
+        "min_samples_leaf": 25
+      },
+      "log_loss": 0.4821494996770722,
+      "roc_auc": 0.7996532687430655,
+      "brier": 0.15608069415807038
     },
     {
       "model": "logistic_l2",
-      "oof_log_loss": 0.4964909604880717,
-      "mean_fold_log_loss": 0.4964901907784557,
-      "oof_roc_auc": 0.7886425321727446,
-      "mean_fold_roc_auc": 0.7888308808650557,
-      "oof_brier": 0.15994637455225352
+      "best_params": {
+        "alpha": 0.1
+      },
+      "log_loss": 0.49648692879287315,
+      "roc_auc": 0.788656907841428,
+      "brier": 0.15994070305985172
     },
     {
       "model": "logistic_l1",
-      "oof_log_loss": 0.49651037888079674,
-      "mean_fold_log_loss": 0.4965096086448197,
-      "oof_roc_auc": 0.7886135608996241,
-      "mean_fold_roc_auc": 0.7887983422179516,
-      "oof_brier": 0.15995324035556752
+      "best_params": {
+        "alpha": 1.0
+      },
+      "log_loss": 0.4965110881693851,
+      "roc_auc": 0.7886205712610552,
+      "brier": 0.15995141931830878
+    },
+    {
+      "model": "baseline_rate",
+      "best_params": {},
+      "log_loss": 0.6292355967934669,
+      "roc_auc": 0.4938502206810315,
+      "brier": 0.21872962973696397
     }
   ],
   "test": {
     "best_model": "gradient_boosting",
-    "test_log_loss": 0.482339462981682,
-    "test_roc_auc": 0.800334000432533,
-    "test_brier": 0.15590227755180427,
-    "sf_test_swings": 977,
-    "sf_actual_whiff_rate": 0.3029682702149437,
-    "sf_pred_whiff_rate": 0.32819806569443105
+    "n_swings": 20220,
+    "n_pitchers": 128,
+    "log_loss": 0.4760391547891308,
+    "roc_auc": 0.8061274682866406,
+    "brier": 0.15370920721957626
   }
 }
