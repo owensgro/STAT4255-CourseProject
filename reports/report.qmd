@@ -62,11 +62,13 @@ On held-out pitchers (20,220 swings across 128 pitchers), the tuned gradient boo
 
 Vertical and horizontal plate location, fastball plate separation, and count context predict whiff probability better than velocity or break differentials alone. However, because fastball baselines are averaged across the entire regular season rather than rolling windows, the model does not capture mid-season mechanical or velocity shifts.
 
+Giants pitchers got fewer whiffs than the model expected.
+
 {{< pagebreak >}}
 
 # Data and Questions
 
-Our central question is how strongly breaking-ball whiff probability can be predicted from a pitch's location, count state, and separation from a pitcher's fastball baseline, and how San Francisco Giants pitchers perform relative to those expectations. Modeling whiffs on swings rather than all pitches isolates pitch-design and location effectiveness once a hitter commits to swinging.
+Our central question is how well breaking-ball whiff probability can be predicted from a pitch's location, count state, and separation from a pitcher's fastball baseline, and how San Francisco Giants pitchers perform relative to those expectations. Modeling whiffs on swings rather than all pitches isolates pitch-design and location effectiveness once a hitter commits to swinging.
 
 Data comes from MLB Statcast via pybaseball for the 2025 regular season (March 27 through September 28, 2025), filtered to swings on breaking pitches (SL, CU, KC, ST, SV) by pitchers throwing at least 100 fastballs (FF, SI, FC) in the sample. The binary response equals 1 on swinging strikes, foul tips, and blocked swinging strikes, and 0 on other swings (including bunt attempts). @tbl-data summarizes the data.
 
@@ -83,6 +85,8 @@ table(["Quantity", "Value"], [
     ["Giants whiff rate", f"{sf_rows['whiff'].mean():.2%}"],
 ])
 ```
+
+{{< pagebreak >}}
 
 # Approaches Considered
 
@@ -123,7 +127,7 @@ Permutation importance on held-out pitchers (@fig-imp) shows that vertical plate
 
 ![Permutation importance on held-out pitchers.](figures/permutation_importance.png){#fig-imp width=72%}
 
-Across the 2025 season, the Giants' overall breaking-ball whiff rate (31.56% across 3,862 swings) sits just below the league average (32.41%). Among the highest-volume Giants pitchers in @tbl-sf, Camilo Doval (+1.2 pts across 200 swings) and Justin Verlander (+1.4 pts across 588 swings) slightly beat model expectations, whereas Logan Webb (-4.1 pts across 348 swings), Hayden Birdsong (-3.2 pts across 207 swings), and Robbie Ray (-2.9 pts across 510 swings) finish modestly below expected whiff rates given their pitch locations, counts, and fastball differentials.
+Across the 2025 season, the Giants' overall breaking-ball whiff rate (31.56% across 3,862 swings) sits just below the league average (32.41%). Among the highest-volume Giants pitchers in @tbl-sf, Camilo Doval (+1.2 pts across 200 swings), Landon Roupp (+0.5 pts across 310 swings), and Justin Verlander (+1.4 pts across 588 swings) slightly beat model expectations, whereas Logan Webb (-4.1 pts across 348 swings), Hayden Birdsong (-3.2 pts across 207 swings), and Robbie Ray (-2.9 pts across 510 swings) finish modestly below expected whiff rates given their pitch locations, counts, and fastball differentials.
 
 ```{python}
 #| label: tbl-sf
@@ -138,6 +142,8 @@ table(["Pitcher", "Swings", "Actual", "Predicted", "Difference"], [
 # Conclusions
 
 Breaking-ball whiff probability is best predicted by where the pitch finishes in the strike zone or chase zone (plate_z and plate_x), how much it separates from the fastball baseline at the plate (plate_tunnel_diff), and the count (strikes), with gradient boosting performing better than linear or bagged models, likely because it captures non-linear location and count interactions.
+
+The Giants got fewer whiffs than the model expected. Among their eight highest-volume pitchers, only Verlander, Roupp, and Doval exceeded expectations. However, we are not sure one season is a large enough sample to draw conclusive evidence.
 
 Key limitations include using full-season rather than rolling fastball baselines, relying on post-release plate location and tunnel metrics that are not fixed prior to release, and smaller swing counts for lower-volume or part-season pitchers where observed whiff rates carry wider sampling noise.
 
